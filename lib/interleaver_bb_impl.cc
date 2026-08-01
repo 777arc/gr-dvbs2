@@ -322,7 +322,6 @@ namespace gr {
       unsigned char *out = (unsigned char *) output_items[0];
       int consumed = 0;
       int produced = 0;
-      int produced_per_iteration;
       dvbs2_framesize_t framesize;
       dvbs2_code_rate_t rate;
       dvbs2_constellation_t constellation;
@@ -346,8 +345,7 @@ namespace gr {
         rootcode = (unsigned int)(((pmt::to_uint64(tags[i].value)) >> 32) & 0x3ffff);
         get_rows(framesize, rate, constellation, &frame_size, &mod_order);
         if ((produced + (frame_size / mod_order)) <= noutput_items) {
-          produced_per_iteration = 0;
-          const uint64_t tagoffset = this->nitems_written(0);
+          const uint64_t tagoffset = this->nitems_written(0) + produced;
           const uint64_t tagmodcod = (uint64_t(rootcode) << 32) | (uint64_t(pilots) << 24) | (uint64_t(constellation) << 16) | (uint64_t(rate) << 8) | (uint64_t(framesize) << 1) | uint64_t(dummy);
           pmt::pmt_t key = pmt::string_to_symbol("modcod");
           pmt::pmt_t value = pmt::from_uint64(tagmodcod);
@@ -357,7 +355,6 @@ namespace gr {
               rows = frame_size;
               for (int j = 0; j < rows; j++) {
                 out[produced++] = in[consumed++];
-                produced_per_iteration++;
               }
               break;
             case MOD_BPSK_SF2:
@@ -365,7 +362,6 @@ namespace gr {
               for (int j = 0; j < rows; j++) {
                 out[produced++] = in[consumed];
                 out[produced++] = in[consumed++];
-                produced_per_iteration += 2;
               }
               break;
             case MOD_QPSK:
@@ -373,7 +369,6 @@ namespace gr {
               for (int j = 0; j < rows; j++) {
                 out[produced] = in[consumed++] << 1;
                 out[produced++] |= in[consumed++];
-                produced_per_iteration++;
               }
               break;
             case MOD_8PSK:
@@ -384,7 +379,6 @@ namespace gr {
               c3 = &in[consumed + rowaddr2];
               for (int j = 0; j < rows; j++) {
                 out[produced++] = (c1[j]<<2) | (c2[j]<<1) | (c3[j]);
-                produced_per_iteration++;
                 consumed += 3;
               }
               break;
@@ -397,7 +391,6 @@ namespace gr {
               c4 = &in[consumed + rowaddr3];
               for (int j = 0; j < rows; j++) {
                 out[produced++] = (c1[j]<<3) | (c2[j]<<2) | (c3[j]<<1) | (c4[j]);
-                produced_per_iteration++;
                 consumed += 4;
               }
               break;
@@ -412,7 +405,6 @@ namespace gr {
               c5 = &in[consumed + rowaddr4];
               for (int j = 0; j < rows; j++) {
                 out[produced++] = (c1[j]<<4) | (c2[j]<<3) | (c3[j]<<2) | (c4[j]<<1) | c5[j];
-                produced_per_iteration++;
                 consumed += 5;
               }
               break;
@@ -421,11 +413,9 @@ namespace gr {
               for (int j = 0; j < rows; j++) {
                 out[produced] = in[consumed++] << 1;
                 out[produced++] |= in[consumed++];
-                produced_per_iteration++;
               }
               break;
           }
-          produce(0, produced_per_iteration);
         }
         else {
           break;
@@ -437,9 +427,8 @@ namespace gr {
       consume_each (consumed);
 
       // Tell runtime system how many output items we produced.
-      return WORK_CALLED_PRODUCE;
+      return produced;
     }
 
   } /* namespace dvbs2 */
 } /* namespace gr */
-

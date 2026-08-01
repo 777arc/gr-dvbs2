@@ -575,7 +575,7 @@ namespace gr {
         rootcode = (unsigned int)(((pmt::to_uint64(tags[i].value)) >> 32) & 0x3ffff);
         get_items(framesize, rate, constellation, &num_items, &constellation_index);
         if (produced + num_items <= noutput_items) {
-          const uint64_t tagoffset = this->nitems_written(0);
+          const uint64_t tagoffset = this->nitems_written(0) + produced;
           const uint64_t tagmodcod = (uint64_t(rootcode) << 32) | (uint64_t(pilots) << 24) | (uint64_t(constellation) << 16) | (uint64_t(rate) << 8) | (uint64_t(framesize) << 1) | uint64_t(dummy);
           pmt::pmt_t key = pmt::string_to_symbol("modcod");
           pmt::pmt_t value = pmt::from_uint64(tagmodcod);
@@ -645,7 +645,6 @@ namespace gr {
               break;
           }
           produced += num_items;
-          produce(0, num_items);
         }
         else {
           break;
@@ -657,9 +656,8 @@ namespace gr {
       consume_each (produced);
 
       // Tell runtime system how many output items we produced.
-      return WORK_CALLED_PRODUCE;
+      return produced;
     }
 
   } /* namespace dvbs2 */
 } /* namespace gr */
-

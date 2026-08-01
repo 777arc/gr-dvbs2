@@ -492,7 +492,7 @@ namespace gr {
       if (ninput_items[i] != 0) {
         in = (const unsigned char *) input_items[i];
         while (kbch[i] + produced <= (unsigned int)noutput_items) {
-          const uint64_t tagoffset = this->nitems_written(0);
+          const uint64_t tagoffset = this->nitems_written(0) + produced;
           const uint64_t tagmodcod = (uint64_t(root_code[i]) << 32) | (uint64_t(pilot_mode[i]) << 24) | (uint64_t(signal_constellation[i]) << 16) | (uint64_t(code_rate[i]) << 8) | (uint64_t(frame_size[i]) << 1) | uint64_t(0);
           pmt::pmt_t key = pmt::string_to_symbol("modcod");
           pmt::pmt_t value = pmt::from_uint64(tagmodcod);
@@ -554,7 +554,6 @@ namespace gr {
             }
           }
           produced += kbch[i];
-          produce(0, kbch[i]);
         }
       }
       stream++;
@@ -567,9 +566,12 @@ namespace gr {
       consume (i, consumed[i]);
 
       // Tell runtime system how many output items we produced.
-      return WORK_CALLED_PRODUCE;
+      // Returning the total commits the contiguous work buffer once. Incremental
+      // produce() calls advance the circular write index while `out` still
+      // addresses the original double-mapped view, which a software-emulated
+      // mapping cannot keep coherent across the wrap boundary.
+      return produced;
     }
 
   } /* namespace dvbs2 */
 } /* namespace gr */
-

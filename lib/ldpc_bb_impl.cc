@@ -862,7 +862,6 @@ for (int row = 0; row < ROWS; row++) { \
       d = in;
       int consumed = 0;
       int produced = 0;
-      int produced_per_iteration;
       int puncture, index;
       dvbs2_framesize_t framesize;
       dvbs2_code_rate_t rate;
@@ -887,8 +886,7 @@ for (int row = 0; row < ROWS; row++) { \
         rootcode = (unsigned int)(((pmt::to_uint64(tags[i].value)) >> 32) & 0x3ffff);
         get_nbch(framesize, rate, &nbch, &q_val, &frame_size, &frame_size_real, &Xs, &P, &Xp, &table);
         if (frame_size + produced <= (unsigned int)noutput_items) {
-          produced_per_iteration = 0;
-          const uint64_t tagoffset = this->nitems_written(0);
+          const uint64_t tagoffset = this->nitems_written(0) + produced;
           const uint64_t tagmodcod = (uint64_t(rootcode) << 32) | (uint64_t(pilots) << 24) | (uint64_t(constellation) << 16) | (uint64_t(rate) << 8) | (uint64_t(framesize) << 1) | uint64_t(dummy);
           pmt::pmt_t key = pmt::string_to_symbol("modcod");
           pmt::pmt_t value = pmt::from_uint64(tagmodcod);
@@ -912,7 +910,6 @@ for (int row = 0; row < ROWS; row++) { \
             consumed++;
           }
           produced += nbch;
-          produced_per_iteration += nbch;
           // now do the parity checking
           for (int j = 0; j < ldpc_encode[table].table_length; j++) {
             p[ldpc_encode[table].p[j]] ^= d[ldpc_encode[table].d[j]];
@@ -938,10 +935,8 @@ for (int row = 0; row < ROWS; row++) { \
             p[j] ^= p[j-1];
           }
           produced += plen - Xp;
-          produced_per_iteration += plen - Xp;
           d += nbch;
           p += frame_size - nbch;
-          produce(0, produced_per_iteration);
         }
         else {
           break;
@@ -953,7 +948,7 @@ for (int row = 0; row < ROWS; row++) { \
       consume_each (consumed);
 
       // Tell runtime system how many output items we produced.
-      return WORK_CALLED_PRODUCE;
+      return produced;
     }
 
     const int ldpc_bb_impl::ldpc_tab_1_4N[45][13]=
@@ -5575,4 +5570,3 @@ for (int row = 0; row < ROWS; row++) { \
 
   } /* namespace dvbs2 */
 } /* namespace gr */
-

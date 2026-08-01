@@ -599,7 +599,6 @@ namespace gr {
       unsigned int shift[6];
       int consumed = 0;
       int produced = 0;
-      int produced_per_iteration;
       dvbs2_framesize_t framesize;
       dvbs2_code_rate_t rate;
       dvbs2_constellation_t constellation;
@@ -622,8 +621,7 @@ namespace gr {
         rootcode = (unsigned int)(((pmt::to_uint64(tags[i].value)) >> 32) & 0x3ffff);
         get_kbch_nbch(framesize, rate, &kbch, &nbch, &bch_code);
         if (nbch + produced <= (unsigned int)noutput_items) {
-          produced_per_iteration = 0;
-          const uint64_t tagoffset = this->nitems_written(0);
+          const uint64_t tagoffset = this->nitems_written(0) + produced;
           const uint64_t tagmodcod = (uint64_t(rootcode) << 32) | (uint64_t(pilots) << 24) | (uint64_t(constellation) << 16) | (uint64_t(rate) << 8) | (uint64_t(framesize) << 1) | uint64_t(dummy);
           pmt::pmt_t key = pmt::string_to_symbol("modcod");
           pmt::pmt_t value = pmt::from_uint64(tagmodcod);
@@ -649,14 +647,12 @@ namespace gr {
               }
               consumed += kbch;
               produced += kbch;
-              produced_per_iteration += kbch;
               // Now add the parity bits to the output
               for (int n = 0; n < 192; n++) {
                 *out++ = (shift[5] & 1);
                 reg_6_shift(shift);
               }
               produced += 192;
-              produced_per_iteration += 192;
               break;
             case BCH_CODE_N10:
               //Zero the shift register
@@ -677,14 +673,12 @@ namespace gr {
               }
               consumed += kbch;
               produced += kbch;
-              produced_per_iteration += kbch;
               // Now add the parity bits to the output
               for( int n = 0; n < 160; n++ ) {
                 *out++ = (shift[4] & 1);
                 reg_5_shift(shift);
               }
               produced += 160;
-              produced_per_iteration += 160;
               break;
             case BCH_CODE_N8:
               //Zero the shift register
@@ -704,14 +698,12 @@ namespace gr {
               }
               consumed += kbch;
               produced += kbch;
-              produced_per_iteration += kbch;
               // Now add the parity bits to the output
               for (int n = 0; n < 128; n++) {
                 *out++ = shift[3] & 1;
                 reg_4_shift(shift);
               }
               produced += 128;
-              produced_per_iteration += 128;
               break;
             case BCH_CODE_S12:
               //Zero the shift register
@@ -733,14 +725,12 @@ namespace gr {
               }
               consumed += kbch;
               produced += kbch;
-              produced_per_iteration += kbch;
               // Now add the parity bits to the output
               for (int n = 0; n < 168; n++) {
                 *out++ = (shift[5] & 0x01000000) ? 1 : 0;
                 reg_6_shift(shift);
               }
               produced += 168;
-              produced_per_iteration += 168;
               break;
             case BCH_CODE_M12:
               //Zero the shift register
@@ -762,17 +752,14 @@ namespace gr {
               }
               consumed += kbch;
               produced += kbch;
-              produced_per_iteration += kbch;
               // Now add the parity bits to the output
               for (int n = 0; n < 180; n++) {
                 *out++ = (shift[5] & 0x00001000) ? 1 : 0;
                 reg_6_shift(shift);
               }
               produced += 180;
-              produced_per_iteration += 180;
               break;
           }
-          produce(0, produced_per_iteration);
         }
         else {
           break;
@@ -784,9 +771,8 @@ namespace gr {
       consume_each (consumed);
 
       // Tell runtime system how many output items we produced.
-      return WORK_CALLED_PRODUCE;
+      return produced;
     }
 
   } /* namespace dvbs2 */
 } /* namespace gr */
-
